@@ -1,0 +1,589 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>从对象契约到可靠服务 · Java 工程编程</title><style>:root{color-scheme:light;--ink:#172b30;--accent:#136458}*{box-sizing:border-box}body{margin:0;background:#fbfaf6;color:var(--ink);font:17px/1.85 "Source Sans 3","Microsoft YaHei",sans-serif}main{max-width:1250px;margin:auto;display:grid;grid-template-columns:245px minmax(0,810px);gap:5%;padding:32px 4%}nav{position:sticky;top:24px;align-self:start;max-height:92vh;overflow:auto;border-left:2px solid #abc3bb;padding:0 12px}nav a{display:block;font-size:13px;line-height:1.6;margin:0 0 12px}a{color:var(--accent);text-underline-offset:3px}section{border-bottom:1px solid #b5c7c1;padding:0 0 32px;margin:0 0 42px;scroll-margin-top:20px}h1,h2,h3{line-height:1.4}h1{font-size:2em}h2{font-size:1.4em;margin:32px 0 12px}h3{font-size:1em}p{margin:12px 0}pre{background:#eaf1ed;padding:17px;border-left:4px solid var(--accent);overflow-x:auto;line-height:1.55}code{font:0.88em/1.55 Consolas,monospace}p code,td code,li code{overflow-wrap:anywhere}table{border-collapse:collapse;width:100%;font-size:.91em}th,td{text-align:left;vertical-align:top;padding:8px;border-bottom:1px solid #cbd6cf}th{background:#eaf1ed}li{margin:5px 0}@media(max-width:850px){main{display:block;padding:18px}nav{position:static;max-height:200px;margin:0 0 30px}h1{font-size:1.65em}}@media print{main{display:block;padding:0}nav{display:none}section{break-before:page;border:0}pre{white-space:pre-wrap}body{font:10pt/1.65 sans-serif}a{color:inherit}}</style></head><body><main><nav aria-label="目录"><a href="#part-README">从对象契约到可靠服务：Java 工程编程</a>
+<a href="#part-01">01　值对象：贴纸上的编号如何成为可靠的键</a>
+<a href="#part-02">02　封装：谁有权宣布借用已经结束</a>
+<a href="#part-03">03　接口与多态：让前台可以更换数据来源</a>
+<a href="#part-04">04　泛型集合与 Stream：写出可重复的催还清单</a>
+<a href="#part-05">05　受检异常与资源所有权：导入失败时如何定位</a>
+<a href="#part-06">06　并发与所有权：最后一台示波器归谁</a>
+<a href="#part-07">07　时间与金额：把计费口径变成可执行规则</a>
+<a href="#part-08">08　综合交付：归还、计费与提交必须一致</a>
+<a href="#part-09-delivery">工程交付实训：从清单到收据</a>
+<a href="#part-10-language">语言拆解手册：读懂接口、类型和执行方式</a>
+<a href="#part-EXERCISES">练习索引与验收清单</a>
+<a href="#part-CHECKING">练习检查程序说明书</a>
+</nav><article><section id="part-README"><h1 id="java">从对象契约到可靠服务：Java 工程编程</h1>
+<h3 id="c-python-java-25">面向已有 C / Python 与面向对象基础的高年级本科生 · Java 25 实验教材</h3>
+<p>一张写着 <code>scope-7</code> 的标签，要经过扫码器、库存查询、并发借用、逾期报告和财务结算。每个环节都可能独立正确，组合起来却发生重复借用或重复计费。这本书以高校共享仪器平台为案例，从一个编号开始，逐步写到一笔可验证的归还交易。案例、数据和费率是为教学设计的，生产迁移讨论采用数据库事务、版本检查和进程边界等实际工程机制。</p>
+<p>你需要已经会读循环、写函数、使用 Python 类，并理解数组、引用和基本异常。每章保留一段完整可运行的演示，对第一次出现的重要关键字、操作符和库约定作解释，然后把实现留在独立的题架。每完成一章，你应能回答三个问题：谁负责维护这个规则？哪种失败能在编译时发现？哪种行为只能通过运行时检查或部署设施保证？</p>
+<p>整本连续阅读可打开<a href="#part-README">离线阅读版</a>。<a href="#part-10-language">语言拆解手册</a>可随章节查阅，含泛型边界、常用符号和一次真实的 JVM 字节码观察实验。</p>
+<h2 id="section">开始上课</h2>
+<p>在 Windows PowerShell 进入本目录。运行 <code>java -version</code> 和 <code>javac -version</code> 确认二者均指向 JDK 25。以下步骤只用标准 JDK 和 PowerShell，支持离线运行。进入项目时可将整个 JavaLab 文件夹复制到你自己的 Java 学习目录。</p>
+<ol>
+<li>读<a href="#part-01">第一章</a>，预测演示的 Map 查询结果，再执行 <code>java demos/Demo01.java</code>。</li>
+<li>编辑 <a href="src/lab/AssetId.java">AssetId.java</a>，用自己的实现替换 TODO。运行 <code>powershell -ExecutionPolicy Bypass -File .\check.ps1 01</code>。</li>
+<li>失败时先读用例名和输入，再看<a href="#part-CHECKING">检查程序说明</a>。完成一个章节后写下一个反例，说明删掉哪条约束会让调用者收到错误结果。</li>
+<li>从零完成全部作业后运行总检查与综合演示。若想提前看完整流程，可直接运行 <code>powershell -ExecutionPolicy Bypass -File .\workshop\run.ps1 -Reference</code>。</li>
+</ol>
+<h2 id="section-1">课程地图</h2>
+<table>
+<thead>
+<tr>
+<th>章</th>
+<th>设备平台的需求</th>
+<th>Java 设计主题</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#part-01">01 值对象</a></td>
+<td>扫码器、导入端统一键值</td>
+<td>值语义、record、哈希契约</td>
+</tr>
+<tr>
+<td><a href="#part-02">02 封装</a></td>
+<td>归还一次，时间有序</td>
+<td>封装、工厂、不可变快照</td>
+</tr>
+<tr>
+<td><a href="#part-03">03 接口与多态</a></td>
+<td>前台可接内存或数据库</td>
+<td>接口、动态分派、Optional</td>
+</tr>
+<tr>
+<td><a href="#part-04">04 泛型集合与 Stream</a></td>
+<td>逾期名单可重复生成</td>
+<td>泛型、Stream、排序和去重</td>
+</tr>
+<tr>
+<td><a href="#part-05">05 受检异常与资源所有权</a></td>
+<td>错误能定位到清单原行</td>
+<td>受检异常、原因链、资源所有权</td>
+</tr>
+<tr>
+<td><a href="#part-06">06 并发与所有权</a></td>
+<td>同一设备只有一位占用者</td>
+<td>原子操作、并发集合、虚拟线程</td>
+</tr>
+<tr>
+<td><a href="#part-07">07 时间与金额</a></td>
+<td>财务和终端按同一口径复算</td>
+<td>Duration、BigDecimal、舍入</td>
+</tr>
+<tr>
+<td><a href="#part-08">08 综合交付</a></td>
+<td>重复归还与版本冲突可区分</td>
+<td>组合、Clock、事务边界</td>
+</tr>
+</tbody>
+</table>
+<p>之后阅读<a href="#part-09-delivery">工程交付实训</a>，沿一笔归还定位从入口到存储的调用路径。<a href="#part-EXERCISES">练习索引</a>列明作业文件、依赖与验收条件，<a href="#part-CHECKING">检查程序说明书</a>解释脚本究竟编译了哪些代码。已知某个主题时可以直接跳章，单章模式会提供其他章节的参考依赖。</p>
+<h2 id="java-1">为什么选择这些 Java 机制</h2>
+<p>Python 项目同样可以采用值对象、依赖注入和不可变数据。本书关心 Java 怎样把这些约定落实到类型、类库和运行时里。例如，<code>AssetId</code> 使编号类型错误在调用点暴露，<code>Loan</code> 把归还时间关系集中到一次状态转换，<code>Ledger</code> 将数据一致性写进服务依赖的接口，最后用一个可替换的存储适配器验证服务行为。为每个类配一个接口会增加阅读路径，本书只在确实有替换需求或需要界定存储责任的位置提取接口。</p>
+<h2 id="section-2">代码布局</h2>
+<p><code>src/lab</code> 下的源文件声明 <code>package lab;</code>。包名参与类型的全名，例如 <code>lab.AssetId</code>。在 IDEA 中以 JavaLab 为项目目录，选 JDK 25，将 <strong>src</strong> 标记为 Sources Root。独立的 <code>reference</code> 目录中有相同全名的参考实现，请在 IDEA 中对它选择 Mark Directory As → Excluded，以免 IDE 同时索引两份实现。独立演示可直接通过终端运行。标准命令行脚本显式选择每一份源码。</p>
+<p><code>demos</code> 保存与正文完全一致的演示，<code>checks</code> 保存公开检查源码，<code>workshop</code> 提供组合运行入口。教师可以围绕八个实践安排八次实验课，也可以将相邻章节成对合并。评估以可解释的设计和可复现的行为为准。</p>
+</section>
+<section id="part-01"><h1 id="section">01　值对象：贴纸上的编号如何成为可靠的键</h1>
+<p>实验室给同一台显微镜贴了两张标签。借用终端上传 <code>lab-7</code>，盘点扫码器上传 <code>LAB-7</code>。如果系统按原始字符串查询，同一台设备会出现两行。把 <code>strip()</code> 分散到每一个入口，会让下一个接入的批量导入工具重新引入问题。更稳定的位置是对象创建的那一刻。一个 <code>AssetId</code> 一旦存在，其他代码就可以相信它已经符合编号规则。</p>
+<p>Python 的冻结数据类能表达相似的意图。Java 还会在调用点检查参数类型。若方法签名要求 <code>AssetId</code>，把学生姓名这个 <code>String</code> 传进去，编译即失败。这项保证取决于你确实让参数使用领域类型。如果签名仍写 <code>String</code>，编译器就只能检查它是文本。</p>
+<h2 id="section-1">运行与推演</h2>
+<p>在课程根目录运行 <code>java demos/Demo01.java</code>。</p>
+<pre><code class="language-java">import java.util.HashMap;
+import java.util.Locale;
+
+public class Demo01 {
+    record Tag(String text) {
+        Tag {
+            text = text.strip().toUpperCase(Locale.ROOT);
+        }
+    }
+
+    public static void main(String[] args) {
+        var shelf = new HashMap&lt;Tag, String&gt;();
+        shelf.put(new Tag(&quot; lab-7 &quot;), &quot;microscope&quot;);
+        System.out.println(shelf.get(new Tag(&quot;LAB-7&quot;)));
+    }
+}
+</code></pre>
+<p><code>record Tag(String text)</code> 同时声明类型和组件。编译器提供私有最终字段、访问器 <code>text()</code>、基于组件的 <code>equals</code>、<code>hashCode</code> 和 <code>toString</code>。<code>Tag { ... }</code> 是紧凑构造器，没有显式形参表，<code>text</code> 是隐式形参。构造器体正常结束后，Java 把处理后的参数赋给字段。先手算：两次 <code>new</code> 得到两个对象，但两个组件都是 <code>LAB-7</code>，所以 Map 能取回 <code>microscope</code>。<code>var</code> 让编译器从右边推断局部变量的静态类型。<code>&lt;Tag, String&gt;</code> 指明键和值的类型。</p>
+<p>哈希集合先借助哈希值定位候选位置，再使用相等性区分键。相等的键必须有相同的哈希值。若参与比较的内容在入表后改变，后续查找可能失败。record 只保证组件字段不能重新赋值；组件若引用可变列表，还要考虑防御性复制。此处组件是不可变的 String。<code>Locale.ROOT</code> 让大小写转换遵循固定的语言环境，避免不同服务器的默认语言改变编号。</p>
+<h2 id="e01">工程练习 E01</h2>
+<p>编辑 <a href="src/lab/AssetId.java">AssetId.java</a>。实现公开 record 的紧凑构造器。输入 <code>null</code> 抛 <code>NullPointerException</code>。其余输入先用 <code>strip()</code> 去首尾空白，再用 <code>Locale.ROOT</code> 转大写，校验转换后的结果满足 <code>[A-Z][A-Z0-9-]*</code>。第一个方括号要求一个大写字母，第二组可含字母、数字和连字符，<code>*</code> 表示零个或多个。使用 <code>String.matches</code> 匹配整个结果。格式错误抛 <code>IllegalArgumentException</code>。保留题架的组件名 <code>value</code>。</p>
+<p>手工验证用两个独立创建的编号存取同一 Map。再尝试 <code>1A</code>、空白串、<code>null</code>。思考如果未来允许国际化编号，正规化协议为什么要在客户端和服务端一起升级。</p>
+<p>运行 <code>powershell -ExecutionPolicy Bypass -File .\check.ps1 01</code>。查看<a href="#part-CHECKING">统一检查说明</a>和<a href="#part-EXERCISES">练习索引</a>。</p>
+<p>规范与 API 原文供查阅。<a href="https://docs.oracle.com/javase/specs/jls/se25/html/jls-8.html#jls-8.10">Java 语言规范 §8.10，record 类</a></p>
+</section>
+<section id="part-02"><h1 id="section">02　封装：谁有权宣布借用已经结束</h1>
+<p>归还终端收到一条延迟消息，其时间早于借出时间。只要系统允许随意调用 <code>setEnd</code>，就有人能写出负时长，后续计费也会出错。把合法状态变化收进 <code>finish</code> 方法，调用者就只能请求一次归还，时间顺序由拥有数据的类型负责。</p>
+<p>值对象的相等取决于内容。借用记录则有生命周期，同一设备可以拥有多次借用。本教材中的 <code>Loan</code> 表示一次借用的状态快照，仓储另外维护哪一份是当前快照。演示先采用可变对象，让你观察共享引用的效果，练习再实现不可变快照。</p>
+<h2 id="section-1">运行与推演</h2>
+<p>在课程根目录运行 <code>java demos/Demo02.java</code>。</p>
+<pre><code class="language-java">public class Demo02 {
+    enum State { READY, IN_USE }
+
+    static final class Device {
+        private State state = State.READY;
+
+        void checkOut() {
+            if (state != State.READY) {
+                throw new IllegalStateException(&quot;busy&quot;);
+            }
+            state = State.IN_USE;
+        }
+    }
+
+    public static void main(String[] args) {
+        Device a = new Device();
+        Device b = a;
+        b.checkOut();
+        try {
+            a.checkOut();
+        } catch (IllegalStateException e) {
+            System.out.println(e.getMessage());
+        }
+    }
+}
+</code></pre>
+<p>程序输出 <code>busy</code>。<code>enum</code> 声明封闭的一组状态值，枚举常量可以用 <code>==</code> 或 <code>!=</code> 比较。<code>static</code> 修饰嵌套类表示它不需要外层对象。<code>final class</code> 限制继承，<code>private</code> 约束对字段的直接访问。<code>Device b = a</code> 复制引用，于是通过 <code>b</code> 借出的设备，通过 <code>a</code> 再借时已经占用。<code>throw new</code> 创建异常对象并中断当前正常路径，<code>catch</code> 只处理匹配的异常类型。</p>
+<p>练习中的 <code>Loan.open(...)</code> 是命名工厂。<code>static</code> 让调用者在尚无 Loan 对象时使用它。<code>finish</code> 是实例方法，接收者就是正在归还的那笔借用。<code>this.asset = asset</code> 左侧是对象字段，右侧是同名参数。不可变快照使调用者能先验证新状态，等持久化成功后再发布；第八章会利用这一点。</p>
+<h2 id="e02">工程练习 E02</h2>
+<p>编辑 <a href="src/lab/Loan.java">Loan.java</a>。实现 <code>open</code> 和 <code>finish</code>。借出设备和开始时间都必填，缺失抛 <code>NullPointerException</code>。借出后 <code>end()</code> 返回 <code>Optional.empty()</code>。<code>finish</code> 要求时间非空；对已经结束的快照调用抛 <code>IllegalStateException</code>；归还早于借出抛 <code>IllegalArgumentException</code>；同一时刻归还合法。成功时返回新 Loan，保留原设备与开始时间，原快照仍处于借用中。可复用题架的私有构造器。</p>
+<p>画出 <code>a = Loan.open(...)</code>、<code>b = a.finish(t)</code> 后两个变量各自能观察到的结束时间。只对 <code>b</code> 再调用一次 <code>finish</code>。解释为什么面向对象允许方法返回新实例。</p>
+<p>运行 <code>powershell -ExecutionPolicy Bypass -File .\check.ps1 02</code>。查看<a href="#part-CHECKING">统一检查说明</a>和<a href="#part-EXERCISES">练习索引</a>。</p>
+<p>规范与 API 原文供查阅。<a href="https://docs.oracle.com/javase/specs/jls/se25/html/jls-8.html">Java 语言规范 §8，类、字段和方法</a></p>
+</section>
+<section id="part-03"><h1 id="section">03　接口与多态：让前台可以更换数据来源</h1>
+<p>借用前台需要知道某设备有没有未结束的借用。开发机用内存数据，部署后会用数据库。若前台负责拼 SQL、创建连接、判断归还状态，测试一个业务分支也得启动数据库。先问前台真正需要对方提供什么行为：给一个编号，返回可能存在的一笔借用。这个问题足以确定一个很小的接口。</p>
+<p>熟悉 Python Protocol 或鸭子类型的学生会认出这里的可替换性。Java 的普通接口采用名义类型关系。普通类通过 <code>implements</code> 明确声明契约；具有一个抽象方法的接口也能作为 lambda 的目标类型。变量的静态类型决定能调用哪些方法，运行时接收者决定执行哪个实现。</p>
+<h2 id="section-1">运行与推演</h2>
+<p>在课程根目录运行 <code>java demos/Demo03.java</code>。</p>
+<pre><code class="language-java">import java.util.Map;
+import java.util.Optional;
+
+public class Demo03 {
+    interface Directory {
+        Optional&lt;String&gt; ownerOf(String asset);
+    }
+
+    static String label(Directory directory, String asset) {
+        return directory.ownerOf(asset).orElse(&quot;unassigned&quot;);
+    }
+
+    public static void main(String[] args) {
+        var rows = Map.of(&quot;A&quot;, &quot;Lin&quot;);
+        Directory local = key -&gt; Optional.ofNullable(rows.get(key));
+        System.out.println(label(local, &quot;A&quot;));
+        System.out.println(label(key -&gt; Optional.empty(), &quot;A&quot;));
+    }
+}
+</code></pre>
+<p>两行输出分别是 <code>Lin</code> 和 <code>unassigned</code>。<code>Directory</code> 定义行为，<code>label</code> 只依赖该行为。<code>key -&gt; ...</code> 中箭头左边是参数，右边是返回值表达式，参数类型由目标接口推断。第二次调用在相同位置传入另一种查询行为。<code>Optional&lt;String&gt;</code> 表示正常情况下可能缺席的姓名，<code>ofNullable</code> 把 Map 查不到时给出的 null 转成空值，<code>orElse</code> 在缺席时给出展示文本。</p>
+<p>实际系统要区分三种结果：没有记录、记录已结束、查询过程失败。如果适配器把连接超时也转换成空 Optional，前台会把故障当成新的借用机会。接口的业务语义需要随返回类型一起写清楚。构造器注入只是由调用方把查询对象传给构造器，这里无需依赖注入框架。</p>
+<h2 id="e03">工程练习 E03</h2>
+<p>编辑 <a href="src/lab/Reception.java">Reception.java</a>。使用题架 <code>LoanLookup</code>，实现 <code>requireOpen(AssetId)</code>。按传入编号查询，找到开放快照则返回它；没有记录抛 <code>NoSuchElementException</code>；已归还抛 <code>IllegalStateException</code>。查询实现自身抛出的运行时异常应交给上层处理。<code>Optional.orElseThrow</code> 接收一个无参工厂，比如 <code>() -&gt; new NoSuchElementException(...)</code>，只有空值时才创建异常。</p>
+<p>用同一前台分别连接 Map 查询与始终返回空的查询。观察 <code>new Reception(lookup)</code> 里真正替换的是哪个对象。解释为什么“数据源不可用”不能映射成 HTTP 404。</p>
+<p>运行 <code>powershell -ExecutionPolicy Bypass -File .\check.ps1 03</code>。查看<a href="#part-CHECKING">统一检查说明</a>和<a href="#part-EXERCISES">练习索引</a>。</p>
+<p>规范与 API 原文供查阅。<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/Optional.html">Java SE 25 Optional 契约</a></p>
+</section>
+<section id="part-04"><h1 id="stream">04　泛型集合与 Stream：写出可重复的催还清单</h1>
+<p>每天上午，助教发送一次逾期清单。输入来自多个盘点批次，设备可能重复，数据库也未承诺返回顺序。邮件需要稳定排序，否则相同内容每天都像发生了变动。此时接口应对重复、顺序和时间边界作出承诺。</p>
+<p>输入声明为 <code>Collection&lt;Loan&gt;</code>，调用者可传多种集合。输出声明为 <code>List&lt;AssetId&gt;</code>，以便调用者观察顺序。泛型让编译器能判定从集合取出的元素是什么类型。Java 的泛型通常通过擦除实现，不能指望在运行时用 <code>instanceof List&lt;Loan&gt;</code> 检查任意对象里的每个元素。</p>
+<h2 id="section">运行与推演</h2>
+<p>在课程根目录运行 <code>java demos/Demo04.java</code>。</p>
+<pre><code class="language-java">import java.util.Comparator;
+import java.util.List;
+
+public class Demo04 {
+    record Reading(String asset, int minutes) {}
+
+    public static void main(String[] args) {
+        var rows = List.of(new Reading(&quot;B&quot;, 80), new Reading(&quot;A&quot;, 60),
+                           new Reading(&quot;B&quot;, 70), new Reading(&quot;C&quot;, 15));
+        List&lt;String&gt; ids = rows.stream()
+                .filter(row -&gt; row.minutes() &gt;= 60)
+                .map(Reading::asset)
+                .distinct()
+                .sorted(Comparator.naturalOrder())
+                .toList();
+        System.out.println(ids);
+    }
+}
+</code></pre>
+<p>输出 <code>[A, B]</code>。<code>stream()</code> 创建流水线，<code>filter</code> 保留满足条件的原元素，<code>map</code> 把每个 Reading 变成编号字符串。<code>Reading::asset</code> 是方法引用，此处等价于 <code>row -&gt; row.asset()</code>。<code>distinct</code> 用值相等性去重，所以它放在抽取编号之后。<code>sorted</code> 定义输出顺序，终止操作 <code>toList()</code> 驱动求值并返回不可修改列表。若列表内对象可变，仍可能观察到元素状态变化。</p>
+<p>想象把 <code>distinct()</code> 移到 <code>map()</code> 之前。两条 B 记录的分钟数不同，整个 record 不相等，最终就会输出两个 B。这里算子的顺序表达了业务规则。排序通常需要缓存待排序元素，若记录数远超内存，应把筛选和排序下推到支持索引的数据库并分页。</p>
+<h2 id="e04">工程练习 E04</h2>
+<p>编辑 <a href="src/lab/Reports.java">Reports.java</a>。实现 <code>overdue(loans, cutoff)</code>。只保留未归还且 <code>start</code> 严格早于 cutoff 的记录，以设备编号去重，按 <code>value()</code> 自然字典序升序，返回不可修改列表。空输入得到空列表。<code>Comparator.comparing(AssetId::value)</code> 可从字段提取排序键。可用循环或 Stream，评测检查行为。</p>
+<p>用等于截止时间、刚早于截止时间、已归还、同编号多条记录构造测试。用一句话描述如果把排序提前到去重前，语义和成本分别可能怎样变化。</p>
+<p>运行 <code>powershell -ExecutionPolicy Bypass -File .\check.ps1 04</code>。查看<a href="#part-CHECKING">统一检查说明</a>和<a href="#part-EXERCISES">练习索引</a>。</p>
+<p>规范与 API 原文供查阅。<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/stream/Stream.html">Java SE 25 Stream 操作与终止求值</a></p>
+</section>
+<section id="part-05"><h1 id="section">05　受检异常与资源所有权：导入失败时如何定位</h1>
+<p>管理员导入一张设备清单，第四百行出现了空编号。如果程序悄悄跳过，库存将少一台。如果界面只显示“非法参数”，管理员仍不知道要改哪一行。导入方法应把底层失败翻译成操作者能定位的信息，并在成功与失败两条路径上归还文件句柄。</p>
+<p>Java 的 <code>IOException</code> 是受检异常。调用可能抛出它的方法时，编译器要求处理或在签名中继续声明。Python 的 <code>with</code> 和 Java 的 try-with-resources 都能界定资源生命周期，Java 的异常声明还会沿调用链影响 API 设计。</p>
+<h2 id="section-1">运行与推演</h2>
+<p>在课程根目录运行 <code>java demos/Demo05.java</code>。</p>
+<pre><code class="language-java">import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.StringReader;
+
+public class Demo05 {
+    static int readCount(String text) throws IOException {
+        try (var reader = new BufferedReader(new StringReader(text))) {
+            String line = reader.readLine();
+            try {
+                return Integer.parseInt(line);
+            } catch (NumberFormatException e) {
+                throw new IOException(&quot;line 1: expected a count&quot;, e);
+            }
+        }
+    }
+
+    public static void main(String[] args) throws IOException {
+        System.out.println(readCount(&quot;12&quot;));
+        try {
+            readCount(&quot;twelve&quot;);
+        } catch (IOException e) {
+            System.out.println(e.getCause().getClass().getSimpleName());
+        }
+    }
+}
+</code></pre>
+<p>输出 <code>12</code> 和 <code>NumberFormatException</code>。<code>throws IOException</code> 在方法签名上声明可能失败；<code>throw new IOException(..., e)</code> 在执行路径上真正抛出异常。传入 <code>e</code> 保留原始原因，排障时可以沿 <code>getCause()</code> 追溯。<code>try (...)</code> 的括号声明资源，花括号界定使用范围。只要资源成功取得，正常返回或抛异常都会触发关闭；若主体和关闭都抛异常，关闭异常通常记录为 suppressed exception。</p>
+<p>示例用内存文本隔离解析行为。作业的 <code>Path</code> 由调用者提供，而读取器在方法内部打开，因此该方法负责关闭它。返回清单后，调用者可以决定保存到数据库的时机。先在内存完成整份验证可避免向调用方返回半份清单，代价是内存随行数增长。大文件可分批暂存，验证完成后再发布。</p>
+<h2 id="e05">工程练习 E05</h2>
+<p>编辑 <a href="src/lab/Manifest.java">Manifest.java</a>。实现 <code>read(Path)</code>，按 UTF-8 每行一个编号，保留顺序和重复。空文件产生空列表，空白行是格式错误。编号校验复用 AssetId。把非法编号包装成 IOException，消息含 <code>line N</code>（第一行是 1），cause 保存原 IllegalArgumentException。打开或读取失败保留 IOException。正常和异常路径均关闭自己打开的资源。<code>readLine()</code> 在文件结束时返回 null，正常末尾换行不会产生额外空记录。</p>
+<p>测试空文件、正常末尾换行、文件中间空行和缺失文件。想想把 catch 写成 <code>catch (Exception e)</code> 会掩盖什么程序错误。</p>
+<p>运行 <code>powershell -ExecutionPolicy Bypass -File .\check.ps1 05</code>。查看<a href="#part-CHECKING">统一检查说明</a>和<a href="#part-EXERCISES">练习索引</a>。</p>
+<p>规范与 API 原文供查阅。<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/AutoCloseable.html">Java SE 25 AutoCloseable 与资源管理</a></p>
+</section>
+<section id="part-06"><h1 id="section">06　并发与所有权：最后一台示波器归谁</h1>
+<p>两个终端几乎同时看到“可借”，随后各自写入自己的名字。即使每次 get 和 put 都线程安全，合起来仍可能先后经过“空”这个检查。我们要的保证是：对同一个编号的一次抢占，观察旧值和决定写入在一个原子操作内完成。</p>
+<p>再考虑归还消息迟到。甲已释放占用，乙刚刚抢到，甲的旧请求此时重试。仅按编号删除会误删乙的占用。所以占用需要随请求携带一个唯一 token，释放动作也要同时验证所有者。</p>
+<h2 id="section-1">运行与推演</h2>
+<p>在课程根目录运行 <code>java demos/Demo06.java</code>。</p>
+<pre><code class="language-java">import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+
+public class Demo06 {
+    public static void main(String[] args) throws Exception {
+        var owners = new ConcurrentHashMap&lt;String, String&gt;();
+        try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
+            var first = pool.submit(() -&gt; owners.putIfAbsent(&quot;A&quot;, &quot;Lin&quot;) == null);
+            var second = pool.submit(() -&gt; owners.putIfAbsent(&quot;A&quot;, &quot;Bo&quot;) == null);
+            System.out.println(first.get() ^ second.get());
+        }
+    }
+}
+</code></pre>
+<p>输出 <code>true</code>。<code>putIfAbsent</code> 返回此前的值；ConcurrentHashMap 禁止 null 值，返回 null 在这里表示成功插入。<code>submit</code> 把返回布尔值的任务提交给执行器，返回 <code>Future&lt;Boolean&gt;</code>，<code>get()</code> 等待结果。两个布尔值的 <code>^</code> 是异或，恰好一个为 true 时结果为 true。谁先成功由调度决定。<code>try</code> 结束时关闭执行器。</p>
+<p>虚拟线程让大量以等待为主的任务能用顺序代码表达；线程更轻并不会让共享状态自动安全，也不会增加数据库连接数。上述原子性只覆盖同一 JVM 同一张表上的单键操作。多实例服务要把唯一约束或条件更新放进共享存储；将 Java Map 换成并发 Map 无法协调两个进程。</p>
+<h2 id="e06">工程练习 E06</h2>
+<p>编辑 <a href="src/lab/Claims.java">Claims.java</a>。实现 <code>claim(asset, token)</code> 与 <code>release(asset, token)</code>。空闲时 claim 成功，同一 token 再 claim 也返回 false。只有当前 token 可释放，返回值说明是否真的移除了记录。使用单键原子 API 或等价的正确同步机制。所有调用测试使用非空键和令牌。<code>remove(key, value)</code> 表示仅在当前映射值相等时删除。</p>
+<p>手动排出两线程执行 <code>containsKey</code> 后再 <code>put</code> 的失败时间线。检查器另用 64 个任务争同一资源；一次竞争检查通过只能观察到该轮行为，还要解释实现中哪个操作提供原子性。</p>
+<p>运行 <code>powershell -ExecutionPolicy Bypass -File .\check.ps1 06</code>。查看<a href="#part-CHECKING">统一检查说明</a>和<a href="#part-EXERCISES">练习索引</a>。</p>
+<p>规范与 API 原文供查阅。<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/concurrent/ConcurrentHashMap.html">Java SE 25 ConcurrentHashMap 单键操作</a></p>
+</section>
+<section id="part-07"><h1 id="section">07　时间与金额：把计费口径变成可执行规则</h1>
+<p>同一套计费代码可能同时服务财务导出和网页展示。即便二者差一分钱，对账也会失败。先写清合同：单一币种，时长为零免费；每开始一小时按整小时计；总额在最后按 HALF_UP 保留两位。把政策写进一个纯函数，输入相同就能复算历史账单。</p>
+<h2 id="section-1">运行与推演</h2>
+<p>在课程根目录运行 <code>java demos/Demo07.java</code>。</p>
+<pre><code class="language-java">import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Duration;
+
+public class Demo07 {
+    public static void main(String[] args) {
+        var tariff = new BigDecimal(&quot;1.005&quot;);
+        var amount = tariff.multiply(BigDecimal.valueOf(2));
+        System.out.println(amount.setScale(2, RoundingMode.HALF_UP));
+        System.out.println(Duration.ofHours(1).plusNanos(1).toHours());
+        System.out.println(new BigDecimal(&quot;2.0&quot;).equals(new BigDecimal(&quot;2.00&quot;)));
+    }
+}
+</code></pre>
+<p>输出依次是 <code>2.01</code>、<code>1</code>、<code>false</code>。<code>new BigDecimal(&quot;1.005&quot;)</code> 直接从十进制文本构造费率。用 double 构造时已有的二进制近似会进入十进制计算。<code>multiply</code> 和 <code>setScale</code> 返回新的 BigDecimal，调用后要接住返回值。<code>HALF_UP</code> 对半值向远离零的方向舍入。先把 1.005 舍入成 1.01 再乘二会得到 2.02，和合同不符。</p>
+<p><code>Duration</code> 表示时间线上的间隔。整小时转换会丢掉更细的余数，因此一小时再多一纳秒也是检验计费的好例子。用非负时长的整秒商、余秒以及纳秒部分判断是否加一小时，可以避免先转成毫秒造成的精度丢失。BigDecimal 的 <code>equals</code> 同时比较数值和 scale，<code>compareTo</code> 用于只比较数值的场合。检查器也检查金额恰好两位，避免同一个接口交替返回 <code>2</code> 和 <code>2.00</code>。</p>
+<h2 id="e07">工程练习 E07</h2>
+<p>编辑 <a href="src/lab/Fees.java">Fees.java</a>。实现 <code>charge(Duration elapsed, BigDecimal hourlyRate)</code>。支持零费率和零时长。负费率或负时长抛 IllegalArgumentException。先向上取整小时数，再乘以未舍入的费率，最终一次性 HALF_UP 到两位。<code>getSeconds()</code> 提供整秒部分，<code>getNano()</code> 提供一秒内纳秒部分。</p>
+<p>用 1.005 的费率验证整一小时、一小时加一纳秒、零时长。讨论真实租赁若跨夏令时按当地自然日收费，为什么还需要时区和另一套合同。</p>
+<p>运行 <code>powershell -ExecutionPolicy Bypass -File .\check.ps1 07</code>。查看<a href="#part-CHECKING">统一检查说明</a>和<a href="#part-EXERCISES">练习索引</a>。</p>
+<p>规范与 API 原文供查阅。<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/math/BigDecimal.html">Java SE 25 BigDecimal 精度、scale 与舍入</a></p>
+</section>
+<section id="part-08"><h1 id="section">08　综合交付：归还、计费与提交必须一致</h1>
+<p>设备已显示归还，账单却因网络故障写入失败。问题发生在两个都“成功通过单元测试”的方法之间。归还服务需要明确谁负责计算，谁保证原子提交。先读已开放的借用，生成新的归还快照，按同一归还时刻算出费用，再把旧版本、新版本和金额一次交给账本。只有账本确认提交，调用方才收到成功结果。</p>
+<p>时间也是一种外部依赖。若方法内多次调用 <code>Instant.now()</code>，计算和登记可能跨过计费边界。把 <code>Clock</code> 通过构造器传入，可以在正式环境使用系统时钟，在测试里固定归还时刻。</p>
+<h2 id="section-1">运行与推演</h2>
+<p>在课程根目录运行 <code>java demos/Demo08.java</code>。</p>
+<pre><code class="language-java">import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+
+public class Demo08 {
+    record Receipt(String asset, Instant issuedAt) {}
+
+    static Receipt issue(String asset, Clock clock) {
+        return new Receipt(asset, clock.instant());
+    }
+
+    public static void main(String[] args) {
+        var t = Instant.parse(&quot;2026-01-01T00:00:00Z&quot;);
+        var clock = Clock.fixed(t, ZoneOffset.UTC);
+        Receipt before = issue(&quot;A&quot;, clock);
+        Receipt after = issue(&quot;A&quot;, Clock.offset(clock, Duration.ofSeconds(1)));
+        System.out.println(Duration.between(before.issuedAt(), after.issuedAt()).getSeconds());
+    }
+}
+</code></pre>
+<p>输出 <code>1</code>。<code>Clock.fixed</code> 总是给出同一时刻，<code>ZoneOffset.UTC</code> 指定此时钟的时区。<code>Instant.parse</code> 读取带 UTC 标记的时间，<code>Clock.offset</code> 基于已有时钟偏移一段时间。<code>Duration.between</code> 计算两个时间点之间的间隔。工厂方法、值对象和接口在这一小段代码里共同解决了精确复现时间的问题。</p>
+<p><code>Ledger extends LoanLookup</code> 表示账本也履行查询接口的承诺。<code>commit(expected, closed, charge)</code> 是一项不可拆分的业务写入：只有当前版本仍匹配 expected 时才能写入归还状态和收据。返回 false 表示读到的版本已过时。题架里的内存账本在同一把锁内验证并写入，用旧对象身份代表版本；数据库适配器可改用版本号，SQL 条件更新影响一行后插入收据，两次写入共用同一个事务，失败时回滚。事务隔离、唯一索引以及真实连接失败需要用目标数据库另做集成测试。</p>
+<p>同一事务内已成功提交、但客户端没收到响应，是另一种失败。本章约定重复归还得到“已结束”，不会产生第二张账单。若产品要求重试返回原收据，需要持久化请求幂等键和结果，这会改变接口。</p>
+<h2 id="e08">工程练习 E08</h2>
+<p>编辑 <a href="src/lab/ReturnDesk.java">ReturnDesk.java</a>。实现 <code>complete(asset, hourlyRate)</code>。复用 Reception 查当前借用，调用一次注入时钟取得归还时间，通过 Loan 生成新快照，再通过 Fees 算金额。校验失败不能调用 commit。commit 返回 false 时抛 ConcurrentModificationException，成功时返回实际入账金额。缺失或重复归还沿用第三章异常。复用业务方法，避免在应用服务复制状态规则和计费公式。</p>
+<p>画出两个前台都读到开放快照、先后提交的执行顺序。标出哪一步决定胜者，以及败者能观察到什么。写三句上线说明：持久化边界在哪里，收据如何防重，怎样复现一纳秒跨界的计费问题。</p>
+<p>运行 <code>powershell -ExecutionPolicy Bypass -File .\check.ps1 08</code>。查看<a href="#part-CHECKING">统一检查说明</a>和<a href="#part-EXERCISES">练习索引</a>。</p>
+<p>规范与 API 原文供查阅。<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/time/Clock.html">Java SE 25 Clock</a> · <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.sql/java/sql/Connection.html">JDBC Connection 事务与提交</a></p>
+</section>
+<section id="part-09-delivery"><h1 id="section">工程交付实训：从清单到收据</h1>
+<p>管理员拿来一份三个条目的清单，第一行和第三行是同一台设备的两种拼写。上午八点开借，九点整进入催还列表，九点过一纳秒归还示波器。单价 1.005，按开始的小时数计费。先写下设备总数、归还金额和结束后的催还名单，再运行。</p>
+<pre><code class="language-powershell">powershell -ExecutionPolicy Bypass -File .\workshop\run.ps1 -Reference
+</code></pre>
+<p>完成所有题后去掉 <code>-Reference</code> 即可换成你的实现。入口和清单在 <a href="workshop/lab/DeskWalkthrough.java">DeskWalkthrough.java</a> 与 <a href="workshop/manifest.txt">manifest.txt</a>。预期结果如下。</p>
+<pre><code class="language-text">Before return: [AssetId[value=METER-2], AssetId[value=SCOPE-7]]
+Charged: 2.01
+After return: [AssetId[value=METER-2]]
+Receipts: [2.01]
+</code></pre>
+<h2 id="section-1">沿一笔业务读源码</h2>
+<p>从 <code>Manifest.read</code> 开始跟踪。同一个 record 值可以成为 Map 的同一个键，第三行的 claim 返回 false，于是系统只建立两份借用。Reports 用截止时刻取出两条当时尚未结束的快照。演示账本的 snapshot 方法复制容器，Loan 和 AssetId 又具有不可变状态，调用方持有的旧列表就能继续代表原来的读数。</p>
+<p>ReturnDesk 的时钟固定在九点后一纳秒，收费时两个已开始的小时各计 1.005。账本确认旧快照仍是当前对象后，在同一个临界区更新快照并附加收据。<code>synchronized</code> 实例方法在执行时持有接收者的监视器；同一个账本上也使用这把锁读取，其他调用者不会从中途看到半次提交。完成后再次取快照，SCOPE-7 已经退出催还列表。演示随后释放认领。这处释放与记账发生在两个组件里，部署成多实例时应设计成同一持久化事务内的状态转移，或设计可重放的后续动作。</p>
+<h2 id="section-2">设计评审：如果改用关系数据库</h2>
+<p>给每笔租借安排独立的 loan_id，编号只标识设备。归还接口持有读到的 version，事务内执行条件更新。下段 SQL 示意 JDBC 预编译语句的参数位置，问号按出现顺序绑定。使用的数据库需要另外建立表、索引和约束。</p>
+<pre><code class="language-sql">UPDATE loan
+   SET returned_at = ?, version = version + 1
+ WHERE loan_id = ? AND version = ? AND returned_at IS NULL
+</code></pre>
+<p>影响零行时回滚并报告冲突。影响一行后在同一连接插入收据，收据表对 loan_id 设置唯一约束，然后提交。失败时回滚整个事务。JDBC 默认可能启用自动提交，适配器必须明确事务边界。数据库精度还要能表达约定的归还时间；若只支持微秒，应提前规定精度转换，并用转换后的同一时间计算和登记。当前内存演示不提供重启恢复；数据库适配器的发布验收要新增真实数据库的契约测试。<a href="https://docs.oracle.com/javase/tutorial/jdbc/basics/transactions.html">JDBC 事务说明</a></p>
+<table>
+<thead>
+<tr>
+<th>上线前要验证的情形</th>
+<th>预期的可观察结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>两个连接同时提交同一版本</td>
+<td>只出现一条已提交的收据，另一方收到冲突</td>
+</tr>
+<tr>
+<td>更新状态成功，插入收据失败</td>
+<td>回滚后借用仍处于开放状态</td>
+</tr>
+<tr>
+<td>服务已提交，响应在网络中丢失</td>
+<td>重试不会重复扣费；是否返回原收据按产品契约执行</td>
+</tr>
+<tr>
+<td>多个实例争用同一台设备</td>
+<td>共享存储执行唯一性或版本条件，单 JVM 的锁只负责本进程</td>
+</tr>
+</tbody>
+</table>
+<h2 id="idea">在 IDEA 中看见动态调用</h2>
+<p>在 ReturnDesk 的 <code>ledger.commit(...)</code> 行打断点，在 IDEA 调试运行综合入口（需把 workshop 下包含 lab 的目录也设为源码根，并将清单路径作为唯一程序参数）。观察变量的声明类型 Ledger 和实际类型 LocalLedger。单步进入，运行时会选择实际类实现的 commit。返回后比较 expected 和 closed 的 end 值。这里同时出现了静态类型检查、接口多态、引用和封装；每项机制都对应一条可观察的业务约束。</p>
+<h2 id="section-3">项目交付题</h2>
+<p>给管理员写一页运行说明，列出版本、启动命令、一组可复现的输入输出以及失败时看哪条诊断。再选一个产品变更做设计评审：假设财务要求同一归还请求的网络重试能读回旧收据，指出要持久化什么、哪个接口要改、哪个事务要写入请求标识，以及应新增的两个测试。该开放题由代码走读与方案答辩验收。</p>
+</section>
+<section id="part-10-language"><h1 id="section">语言拆解手册：读懂接口、类型和执行方式</h1>
+<p>阅读时可以先打开 <a href="src/lab/LoanLookup.java">LoanLookup</a>、<a href="src/lab/Loan.java">Loan</a> 与 <a href="src/lab/Ledger.java">Ledger</a>，对照三种声明。Java 在不同位置重复使用括号、尖括号、点和箭头。先辨认它们所在的位置，往往比单独记标点更能读懂程序。</p>
+<h2 id="section-1">一行方法签名为什么能表达交付契约</h2>
+<pre><code class="language-java">public static List&lt;AssetId&gt; read(Path path) throws IOException
+</code></pre>
+<p>从中间的 <code>read</code> 向两边读。圆括号里声明调用方必须提供什么，这里是一条路径；方法名前面是成功时得到的类型，尖括号把 List 的元素类型确定为 AssetId；<code>throws</code> 列出调用方需要考虑的受检失败。最左侧 <code>public</code> 允许其他包访问公开类的此项成员，<code>static</code> 说明这个操作属于类。实际调用 <code>Manifest.read(path)</code> 的圆括号里填入的是实参。保存、规范化和读取分别由不同边界承担，所以签名中不需要传入整套前台应用。</p>
+<p>同样的签名还能隐藏不该泄露的细节。路径的具体文件系统和内部选择的可变容器都没有出现在返回类型中。另一方面，是否保序、是否允许重复、错误报告是否带行号，无法仅由该签名推知；这些约定是正文和测试不可缺少的部分。</p>
+<h2 id="python">从 Python 转过来时值得追问的语法</h2>
+<table>
+<thead>
+<tr>
+<th>代码位置</th>
+<th>语义及对工程设计的影响</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>package lab;</code>、<code>import java.time.Instant;</code></td>
+<td>前者指定类型所在的包；后者让当前文件能用短名 Instant。import 不负责下载安装依赖。类的全名与运行时 classpath 一起决定如何找到字节码。</td>
+</tr>
+<tr>
+<td><code>new Loan(...)</code> 与 <code>Loan.open(...)</code></td>
+<td>new 启动对象构造，私有构造器把调用限制在类的可访问范围。公开命名工厂可以集中入口验证，并为操作起业务名称。</td>
+</tr>
+<tr>
+<td><code>this.asset</code> 与 <code>asset()</code></td>
+<td>this 引用当前实例，点号选择成员。括号表示调用方法。record 的访问器默认使用组件名字，普通类可以手动公开相同风格的 API。</td>
+</tr>
+<tr>
+<td><code>private final</code></td>
+<td>private 管可见性，final 字段经初始化后不能重新赋值。引用指向的对象能否变化由对象本身决定。可变数组放进 record 时尤其需要审查输入和输出两端的复制。</td>
+</tr>
+<tr>
+<td><code>implements Ledger</code> 与 <code>Ledger extends LoanLookup</code></td>
+<td>类承诺实现接口，子接口继承父接口行为。调用方可以把前者当成 Ledger，也可以把 Ledger 当成 LoanLookup。编译器会检查待实现的方法。</td>
+</tr>
+<tr>
+<td><code>@FunctionalInterface</code></td>
+<td>注解请编译器验证接口满足函数式接口规则。lambda 可以被赋给这个目标类型；如果再加不兼容的第二个抽象方法，编译会指出设计冲突。</td>
+</tr>
+<tr>
+<td><code>&lt;K, V&gt;</code>、<code>&lt;&gt;</code> 与 <code>var</code></td>
+<td>前者描述泛型参数，菱形由上下文推断构造器使用的类型实参。var 在可推断的局部变量声明中省略显式类型名，变量的静态类型在编译期就确定了。</td>
+</tr>
+<tr>
+<td><code>() -&gt; expr</code>、<code>row -&gt; expr</code>、<code>Loan::asset</code></td>
+<td>前两个是零参数和单参数 lambda，最后一个是方法引用。它们的含义取决于目标函数式接口。在 map 中 Loan::asset 相当于接收 Loan 再调用其 asset()。</td>
+</tr>
+<tr>
+<td><code>try (...) { ... }</code> 与 <code>catch (... e)</code></td>
+<td>圆括号里的资源由该 try 负责关闭；catch 匹配异常类型并绑定局部变量 e。只捕获能增加上下文或能恢复的失败，保存 cause 让上游保有诊断信息。</td>
+</tr>
+<tr>
+<td><code>==</code>、<code>equals</code>、<code>compareTo</code></td>
+<td>对对象，== 比较引用身份，equals 的语义由类型定义。compareTo 比较排序次序。值键、实体快照版本、货币数值各有不同的同一性要求。</td>
+</tr>
+<tr>
+<td><code>null</code> 与 <code>Optional.empty()</code></td>
+<td>null 是可赋给引用类型的空引用。Optional 是对象，用公开方法表示查找结果缺席；适合由返回类型提醒调用者处理缺席。</td>
+</tr>
+</tbody>
+</table>
+<h2 id="section-2">泛型为何会阻止一段看起来合理的赋值</h2>
+<p>假设已经有 <code>List&lt;String&gt;</code>。如果 Java 允许把它赋给 <code>List&lt;Object&gt;</code>，持有后一个变量的人就能往同一列表写入 Integer。原调用者下一次以 String 取值便会失败。Java 的泛型集合会在编译时拒绝这种赋值。若只想遍历不同类型，可以声明 <code>List&lt;?&gt;</code>，这里的问号代表某个未知元素类型。</p>
+<p>在库接口中，<code>Collection&lt;? extends Number&gt;</code> 可以接受多种 Number 子类型的集合。取出元素时能把它当作 Number 使用，但不能安全地写入任意 Integer，因为实际元素类型可能是 Double。反过来，<code>Collection&lt;? super Integer&gt;</code> 能接收 Integer，因为实际类型至少容纳它。先确认方法从集合读什么、写什么，再决定是否需要通配符。E04 的输入明确是 Loan，固定元素类型已经足够。</p>
+<h2 id="section-3">看一次真实的动态分派</h2>
+<p>把课程复制到自己的学习目录，在课程根目录执行以下命令。它们只把接口和前台相关的参考字节码放到一个新建的临时目录。</p>
+<pre><code class="language-powershell">$inspectDir = Join-Path $env:TEMP (&quot;java-bytecode-&quot; + [guid]::NewGuid())
+New-Item -ItemType Directory -Path $inspectDir | Out-Null
+javac --release 25 -d $inspectDir reference/lab/AssetId.java reference/lab/Loan.java src/lab/LoanLookup.java reference/lab/Reception.java
+javap -classpath $inspectDir -c -p lab.Reception
+</code></pre>
+<p><code>javac</code> 检查类型并输出 class 文件。<code>javap -c</code> 显示字节码指令，<code>-p</code> 也展示私有成员。找到调用 LoanLookup.find 的 <code>invokeinterface</code>。编译时，前台只需要知道查询签名；运行时，传入的实际实现决定怎么完成查询。再找到 Optional 的 <code>orElseThrow</code>，它是另一次方法调用。JVM 可以进一步解释执行或即时编译热点代码，字节码不能直接告诉你某次线上请求花了多久。真实性能判断需要代表性负载和测量。</p>
+<h2 id="section-4">何时值得引入继承</h2>
+<p>这里的两种替换需求不同。增加数据库查询方式只需新增实现 LoanLookup 的适配器；改变收费口径影响 Fees 的计算规则。如果把“数据库前台”“收费前台”“带折扣的数据库前台”都做成 Reception 的派生类，数据来源和业务策略会彼此耦合。把依赖作为构造参数能独立替换它们。只有当子类型能满足调用者对父类型的全部行为契约时，继承才提供可靠的多态。例如，普通归还成功后必须能读到收据，一个默默丢弃收据的 Ledger 即使通过编译，也违反接口契约。</p>
+</section>
+<section id="part-EXERCISES"><h1 id="section">练习索引与验收清单</h1>
+<p>从课程根目录运行 <code>powershell -ExecutionPolicy Bypass -File .\check.ps1 章节号</code>。只编辑下表的学生文件。若要自测某个反例，可以另写临时 main，或者阅读 <a href="checks/lab/CourseChecks.java">CourseChecks.java</a> 中对应编号的检查。</p>
+<table>
+<thead>
+<tr>
+<th>作业</th>
+<th>学生文件</th>
+<th>本题主要依赖</th>
+<th>交付行为</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#part-01">E01 题面</a></td>
+<td><a href="src/lab/AssetId.java">AssetId.java</a></td>
+<td>无</td>
+<td>规范化、拒绝坏编号、相等键能查到</td>
+</tr>
+<tr>
+<td><a href="#part-02">E02 题面</a></td>
+<td><a href="src/lab/Loan.java">Loan.java</a></td>
+<td>E01</td>
+<td>合法状态转移，保留旧快照</td>
+</tr>
+<tr>
+<td><a href="#part-03">E03 题面</a></td>
+<td><a href="src/lab/Reception.java">Reception.java</a></td>
+<td>E01、E02、LoanLookup</td>
+<td>区分不存在、已归还、查询故障</td>
+</tr>
+<tr>
+<td><a href="#part-04">E04 题面</a></td>
+<td><a href="src/lab/Reports.java">Reports.java</a></td>
+<td>E01、E02</td>
+<td>严格截止、去重、排序、只读结果</td>
+</tr>
+<tr>
+<td><a href="#part-05">E05 题面</a></td>
+<td><a href="src/lab/Manifest.java">Manifest.java</a></td>
+<td>E01</td>
+<td>按行读取，失败保留行号和 cause</td>
+</tr>
+<tr>
+<td><a href="#part-06">E06 题面</a></td>
+<td><a href="src/lab/Claims.java">Claims.java</a></td>
+<td>E01</td>
+<td>同时竞争唯一获胜，旧令牌无法释放新占用</td>
+</tr>
+<tr>
+<td><a href="#part-07">E07 题面</a></td>
+<td><a href="src/lab/Fees.java">Fees.java</a></td>
+<td>无</td>
+<td>纳秒边界与最终两位金额可复算</td>
+</tr>
+<tr>
+<td><a href="#part-08">E08 题面</a></td>
+<td><a href="src/lab/ReturnDesk.java">ReturnDesk.java</a></td>
+<td>E01、E02、E03、E07、Ledger</td>
+<td>重放和冲突不多收一笔费用</td>
+</tr>
+</tbody>
+</table>
+<h2 id="section-1">综合验收</h2>
+<p>运行 <code>powershell -ExecutionPolicy Bypass -File .\check.ps1 all</code>，再运行 <code>powershell -ExecutionPolicy Bypass -File .\workshop\run.ps1</code>。观察同一个设备编号从导入一直流经归还、计费和催还清单的变化。<a href="workshop/lab/DeskWalkthrough.java">综合演示源码</a></p>
+<p>个人复盘可选一条失败路径，给出最小输入、预期结果、负责该规则的类，以及把程序部署为两个实例时还缺哪项保证。例如 E06 的公开测试检查单进程单键占用，数据库并发控制需要另外验证。</p>
+<h2 id="section-2">讲评建议</h2>
+<p>每题可从三方面讲评：接口行为及边界用例占一半，是否能说明规则所属对象和失败语义占三成，用自己的反例演示问题占两成。自动程序给出行为检查结果；后两项适合代码走读。</p>
+</section>
+<section id="part-CHECKING"><h1 id="section">练习检查程序说明书</h1>
+<h2 id="section-1">命令入口</h2>
+<p>在含有 <code>check.ps1</code> 的课程根目录执行。Windows PowerShell 的进程级 ExecutionPolicy 参数仅作用于此次脚本启动。其他操作系统可通过已安装的 PowerShell 7 运行 <code>pwsh -File ./check.ps1 01</code>；本教材实际验证使用 Windows 和 JDK 25。</p>
+<table>
+<thead>
+<tr>
+<th>命令</th>
+<th>参与编译的实现</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>powershell -ExecutionPolicy Bypass -File .\check.ps1 04</code></td>
+<td>E04 使用你的 Reports，其他章节用参考依赖</td>
+<td>隔离当前题的错误，可以跳章</td>
+</tr>
+<tr>
+<td><code>powershell -ExecutionPolicy Bypass -File .\check.ps1 all</code></td>
+<td>八题全部使用学生实现</td>
+<td>验证真实组合，适合最后验收</td>
+</tr>
+<tr>
+<td><code>powershell -ExecutionPolicy Bypass -File .\check.ps1 all -Reference</code></td>
+<td>八题全部使用参考实现</td>
+<td>核对环境与题目基准</td>
+</tr>
+<tr>
+<td><code>powershell -ExecutionPolicy Bypass -File .\workshop\run.ps1</code></td>
+<td>学生实现加演示账本</td>
+<td>观察完整业务过程</td>
+</tr>
+<tr>
+<td><code>java demos/Demo04.java</code></td>
+<td>正文示例，独立于题架</td>
+<td>用 Java 源文件启动模式运行一章演示</td>
+</tr>
+</tbody>
+</table>
+<p>检查器先创建独立的临时编译目录，再执行 <code>javac --release 25 -encoding UTF-8 -d ...</code>。其中 <code>--release 25</code> 把语言和标准 API 目标定为 Java 25，<code>-d</code> 选择存放 class 文件的目录。随后 <code>java -cp ... lab.CourseChecks</code> 通过包名运行本次编译的类。每次执行都重新编译，旧的 IDEA 构建文件不会影响结果。脚本结束时清理本次构建目录，E05 的测试文件也在临时目录创建。</p>
+<h2 id="section-2">怎样读出错信息</h2>
+<p>首次执行 E01 时，题架会抛 <code>UnsupportedOperationException: TODO</code>。它标记了待实现位置，失败是练习的初始状态。若出现 <code>expected &lt;B&gt; but got &lt;A&gt;</code>，左侧是契约期望，右侧是方法实际返回值。若出现 <code>missing exception</code>，表示本该拒绝某项操作，程序却正常返回。数字汇总是通过或失败的<strong>测试组数</strong>，每组可以包含多次断言。</p>
+<p>正常运行时脚本返回 0 表示本次检查全部通过，1 表示行为用例失败，2 表示编译失败。PowerShell 中 <code>$LASTEXITCODE</code> 可查看刚执行完的外部进程退出码。若在启动阶段提示找不到 javac，请先检查 <code>Get-Command javac</code>；若提示不支持 release 25，请检查 <code>javac -version</code>。编译失败时先看第一条含源码行号的诊断。程序意外死循环可按 Ctrl+C 中断。</p>
+<p>单题通过但总检查失败时，先在失败章节查依赖。比如 E08 单题使用参考的金额和状态实现，总检查会使用学生自己的 Fees 和 Loan。包、类名、方法签名是程序间的契约，改动后会在编译阶段被发现。所有用例均可读，也可以用其他满足契约的实现通过。</p>
+<h2 id="section-3">检查能证明什么</h2>
+<p>并发测试同时提交 64 次抢占，再核对唯一胜者；线程调度不可枚举，因此仍需检查正确性是否建立在原子操作上。内存账本测试覆盖重复归还、错误参数、版本冲突和收费边界。真数据库的事务隔离、进程崩溃后的恢复以及吞吐，需有相应环境和故障注入才能验证。教师可查阅<a href="checks/lab/CourseChecks.java">检查源码</a>和<a href="reference/lab">参考实现目录</a>。</p>
+</section>
+</article></main></body></html>
